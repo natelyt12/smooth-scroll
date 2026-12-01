@@ -1,33 +1,33 @@
-# Expo Smooth Scroll
+# expo smooth scroll
 
-A lightweight Chrome Extension (Manifest V3) that adds silky-smooth scrolling across all websites using an **Expo Out** easing curve:
+a lightweight chrome extension (mv3) for smooth scrolling across any website — powered by a critically damped spring, expo out easing, or instant jump.
 
 ```text
-easeOutExpo(t) = 1 - 2^(-10t)
+spring: u(t) = (u0 + (v0 + ω·u0)·t) · e^(-ω·t),  ω = 10 / (duration / 1000)
+expo:   easeOutExpo(t) = 1 - 2^(-10t)
 ```
 
-## Features
+## what's inside
 
-- **Expo Out Easing:** Fast initial response with a smooth exponential deceleration tail.
-- **Nested Scroll Containers:** Works on `window` as well as inner scrollable containers (sidebars, modals, chat panes, code blocks) and supports `Shift + Wheel` horizontal scrolling.
-- **Boundary & External Scroll Safe:** Respects browser zoom (`Ctrl/Cmd + Wheel`), scrollbar dragging, and page-handled widgets (`e.defaultPrevented`).
-- **Popup Controls:**
-  - Global enable/disable toggle
-  - Per-site exclusion toggle
-  - Adjustable **Expo Out Duration** (`200ms` – `1500ms`)
-  - Adjustable **Scroll Step Scale** (`0.5x` – `2.5x`)
-  - Optional **Keyboard Smooth Scroll** (Arrows, `Space`, `PageUp` / `PageDown`)
+- **3 motion modes:** critically damped spring ($\zeta = 1$, keeps velocity across mid-scroll retargets), expo out curve, or no animation (instant).
+- **nested containers:** works on `window` and inner scrollable panes (sidebars, modals, chat panels, code blocks), plus `shift + wheel` for horizontal scroll.
+- **stays out of the way:** respects browser zoom (`ctrl/cmd + wheel`), scrollbar dragging, range sliders, and page-handled events (`e.defaultPrevented`).
+- **popup controls:**
+  - global on/off toggle & per-site exclude button
+  - motion curve picker (`spring` / `expo out` / `no animation`)
+  - settle duration (`200ms` – `1500ms`) & step scale (`0.5x` – `2.5x`)
+  - optional keyboard smooth scroll (arrows, `space`, `pageup` / `pagedown`)
 
-## Installation (Developer Mode)
+## install (developer mode)
 
-1. Clone or download this repository.
-2. Open Chrome and go to `chrome://extensions/`.
-3. Enable **Developer mode** (top-right).
-4. Click **Load unpacked** and select this project folder.
+1. clone or download this folder.
+2. open `chrome://extensions/` in chrome.
+3. turn on **developer mode** (top right).
+4. click **load unpacked** and pick this folder.
 
-## Files
+## files
 
-- `manifest.json` — Extension manifest (MV3)
-- `content.js` — Smooth scroll engine
-- `popup.html`, `popup.css`, `popup.js` — Settings popup UI
-- `icons/` — Extension icons (`16px`, `48px`, `128px`)
+- `manifest.json` — extension manifest (mv3)
+- `content.js` — scroll physics & event engine
+- `popup.html`, `popup.css`, `popup.js` — monochrome + ocean blue popup ui
+- `icons/` — extension icons (`16px`, `48px`, `128px`)

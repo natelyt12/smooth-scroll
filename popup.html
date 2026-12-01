@@ -4,20 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Expo Smooth Scroll</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <div class="container">
+  <div class="shell">
     <header class="header">
       <div class="brand">
-        <div class="curve-badge" title="easeOutExpo(t) = 1 - 2^(-10t)">
-          <svg viewBox="0 0 36 24" width="28" height="18" fill="none">
-            <path d="M2 22 C 5 4, 14 2.5, 34 2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        <div class="curve-badge" id="curveBadge" title="Critically Damped Spring (ζ = 1)">
+          <svg viewBox="0 0 36 24" width="26" height="18" fill="none" aria-hidden="true">
+            <path id="curvePath" d="M2 21 C 7 5, 16 3, 34 3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
           </svg>
         </div>
-        <div>
+        <div class="title-stack">
           <h1>Expo Smooth Scroll</h1>
-          <span class="subtitle">easeOutExpo(t) = 1 - 2<sup>-10t</sup></span>
+          <span class="subtitle" id="subtitleText">Critically Damped Spring (&zeta; = 1)</span>
         </div>
       </div>
       <label class="switch" title="Enable globally">
@@ -26,7 +29,7 @@
       </label>
     </header>
 
-    <div class="card site-card" id="siteCard">
+    <div class="site-strip" id="siteCard">
       <div class="site-info">
         <span class="site-label">Current site</span>
         <span class="site-domain" id="siteDomain">—</span>
@@ -34,25 +37,52 @@
       <button class="site-btn" id="siteToggleBtn" type="button">Enabled</button>
     </div>
 
-    <div class="card controls" id="controlsCard">
+    <main class="controls" id="controlsCard">
       <div class="control-group">
         <div class="control-header">
-          <label for="durationRange">Expo Out Duration</label>
-          <span class="value-pill" id="durationValue">750 ms</span>
+          <label>Motion curve</label>
         </div>
-        <input type="range" id="durationRange" min="200" max="1500" step="25" value="750" />
+        <div class="mode-list" id="scrollModeList" role="radiogroup" aria-label="Motion curve">
+          <button type="button" class="mode-option" data-mode="spring" role="radio" aria-checked="true">
+            Spring (Critically Damped)
+          </button>
+          <button type="button" class="mode-option" data-mode="expo" role="radio" aria-checked="false">
+            Expo Out (1 - 2^-10t)
+          </button>
+          <button type="button" class="mode-option" data-mode="none" role="radio" aria-checked="false">
+            No Animation (Instant)
+          </button>
+        </div>
+      </div>
+
+      <div class="control-group" id="durationGroup">
+        <div class="control-header">
+          <label for="durationRange" id="durationLabel">Spring settle duration</label>
+          <span class="value-readout" id="durationValue">750 ms</span>
+        </div>
+        <div class="custom_slider_track_container" id="durationTrack">
+          <div class="slider_rail"></div>
+          <div class="slider_fill"></div>
+          <div class="slider_thumb"></div>
+          <input type="range" class="custom_slider_range" id="durationRange" min="200" max="1500" step="25" value="750" />
+        </div>
         <div class="range-labels">
-          <span>Snappy (200ms)</span>
-          <span>Silky (1500ms)</span>
+          <span>Snappy (200 ms)</span>
+          <span>Silky (1500 ms)</span>
         </div>
       </div>
 
       <div class="control-group">
         <div class="control-header">
-          <label for="stepRange">Scroll Step Scale</label>
-          <span class="value-pill" id="stepValue">1.0x</span>
+          <label for="stepRange">Scroll step scale</label>
+          <span class="value-readout" id="stepValue">1.0x</span>
         </div>
-        <input type="range" id="stepRange" min="0.5" max="2.5" step="0.1" value="1.0" />
+        <div class="custom_slider_track_container" id="stepTrack">
+          <div class="slider_rail"></div>
+          <div class="slider_fill"></div>
+          <div class="slider_thumb"></div>
+          <input type="range" class="custom_slider_range" id="stepRange" min="0.5" max="2.5" step="0.1" value="1.0" />
+        </div>
         <div class="range-labels">
           <span>0.5x</span>
           <span>2.5x</span>
@@ -61,7 +91,7 @@
 
       <div class="control-row">
         <div>
-          <div class="row-title">Keyboard Smooth Scroll</div>
+          <div class="row-title">Keyboard smooth scroll</div>
           <div class="row-desc">Arrows, Space, PageUp / PageDown</div>
         </div>
         <label class="switch small">
@@ -69,10 +99,10 @@
           <span class="slider"></span>
         </label>
       </div>
-    </div>
+    </main>
 
     <footer class="footer">
-      <button class="reset-btn" id="resetBtn" type="button">Reset Defaults</button>
+      <button class="reset-btn" id="resetBtn" type="button">Reset defaults</button>
       <span class="status-text" id="statusText">Saved</span>
     </footer>
   </div>

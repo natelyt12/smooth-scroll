@@ -3,6 +3,7 @@
 
   const DEFAULT_SETTINGS = {
     enabled: true,
+    scrollMode: 'spring',
     duration: 750,
     stepScale: 1.0,
     keyboardSmooth: true,
@@ -43,6 +44,28 @@
     if (t <= 0) return 0;
     if (t >= 1) return 1;
     return 1 - Math.pow(2, -10 * t);
+  }
+
+  // Critically damped spring constants (ζ = 1), matching Yumebako CarouselEngine:
+  // ω = SPRING_OMEGA / (duration / 1000) settles ~99% at ω·t ≈ 6.6 and stops at ~9.6
+  const SPRING_OMEGA = 10;
+  const SPRING_MAX_STEP_MS = 100;
+  const SPRING_POS_EPS = 0.3;
+  const SPRING_VEL_EPS = 1.0;
+
+  /**
+   * Closed-form critically damped spring step around a fixed target:
+   *   u(t) = (u0 + (v0 + ω·u0)·t) · e^(-ω·t),  u = pos - target
+   */
+  function stepSpringAxis(pos, vel, target, omega, dt) {
+    const u0 = pos - target;
+    const slope = vel + omega * u0;
+    const decay = Math.exp(-omega * dt);
+    const displaced = u0 + slope * dt;
+    return {
+      pos: target + displaced * decay,
+      vel: (slope - omega * displaced) * decay
+    };
   }
 
   function getRootScroller() {
@@ -156,14 +179,28 @@
     state.currentY = getScrollTop(el);
     state.targetX = state.currentX;
     state.targetY = state.currentY;
+    state.vx = 0;
+    state.vy = 0;
+    state.lastMs = null;
   }
 
   function triggerSmoothScroll(el, dx, dy) {
+    const mode = settings.scrollMode || 'spring';
     const { maxX, maxY } = getMaxScroll(el);
     const actualX = getScrollLeft(el);
     const actualY = getScrollTop(el);
 
     let state = scrollStates.get(el);
+    if (mode === 'none') {
+      if (state) stopAnimation(el, state);
+      const nextX = clamp(actualX + dx, 0, maxX);
+      const nextY = clamp(actualY + dy, 0, maxY);
+      if (nextX !== actualX || nextY !== actualY) {
+        applyScroll(el, nextX, nextY);
+      }
+      return;
+    }
+
     if (!state) {
       state = {
         rafId: null,
@@ -171,11 +208,14 @@
         startY: actualY,
         currentX: actualX,
         currentY: actualY,
+        vx: 0,
+        vy: 0,
         targetX: actualX,
         targetY: actualY,
         lastWrittenX: actualX,
         lastWrittenY: actualY,
-        startTime: 0
+        startTime: 0,
+        lastMs: null
       };
       scrollStates.set(el, state);
     }
@@ -192,13 +232,16 @@
       state.currentY = actualY;
       state.targetX = actualX;
       state.targetY = actualY;
+      state.vx = 0;
+      state.vy = 0;
+      state.lastMs = null;
     }
 
     const nextTargetX = clamp(state.targetX + dx, 0, maxX);
     const nextTargetY = clamp(state.targetY + dy, 0, maxY);
 
     if (!externalMove && nextTargetX === state.targetX && nextTargetY === state.targetY) {
-      return; // Already easing smoothly to this boundary
+      return; // Already animating smoothly to this target/boundary
     }
 
     state.startX = state.currentX;
@@ -207,8 +250,16 @@
     state.targetY = nextTargetY;
     state.startTime = performance.now();
 
+    if (
+      !isAnimating &&
+      Math.abs(state.currentX - state.targetX) < SPRING_POS_EPS &&
+      Math.abs(state.currentY - state.targetY) < SPRING_POS_EPS
+    ) {
+      return;
+    }
+
     if (state.rafId !== null) {
-      return; // Existing loop will pick up the updated start/target/startTime
+      return; // Existing loop picks up updated target (and preserves spring velocity/clock)
     }
 
     const step = (now) => {
@@ -224,37 +275,78 @@
         return;
       }
 
-      const duration = Math.max(100, Number(settings.duration) || 750);
-      const elapsed = Math.max(0, now - state.startTime);
-      const progress = Math.min(1, elapsed / duration);
-      const eased = easeOutExpo(progress);
+      const activeMode = settings.scrollMode || 'spring';
+      if (activeMode === 'none') {
+        stopAnimation(el, state);
+        return;
+      }
 
-      const nextX = state.startX + (state.targetX - state.startX) * eased;
-      const nextY = state.startY + (state.targetY - state.startY) * eased;
+      let isMoving = false;
 
-      state.currentX = nextX;
-      state.currentY = nextY;
+      if (activeMode === 'expo') {
+        const duration = Math.max(100, Number(settings.duration) || 750);
+        const elapsed = Math.max(0, now - state.startTime);
+        const progress = Math.min(1, elapsed / duration);
+        const eased = easeOutExpo(progress);
 
-      applyScroll(el, nextX, nextY);
+        state.currentX = state.startX + (state.targetX - state.startX) * eased;
+        state.currentY = state.startY + (state.targetY - state.startY) * eased;
+        state.vx = 0;
+        state.vy = 0;
+        state.lastMs = now;
 
-      state.lastWrittenX = getScrollLeft(el);
-      state.lastWrittenY = getScrollTop(el);
+        applyScroll(el, state.currentX, state.currentY);
 
-      const distX = Math.abs(state.targetX - state.currentX);
-      const distY = Math.abs(state.targetY - state.currentY);
+        state.lastWrittenX = getScrollLeft(el);
+        state.lastWrittenY = getScrollTop(el);
 
-      if (progress < 1 && (distX > 0.3 || distY > 0.3)) {
+        const distX = Math.abs(state.targetX - state.currentX);
+        const distY = Math.abs(state.targetY - state.currentY);
+        isMoving = progress < 1 && (distX > SPRING_POS_EPS || distY > SPRING_POS_EPS);
+      } else {
+        if (state.lastMs === null) state.lastMs = now;
+        const dt = Math.min(Math.max(now - state.lastMs, 0), SPRING_MAX_STEP_MS) / 1000;
+        state.lastMs = now;
+
+        const durationSec = Math.max(0.05, (Number(settings.duration) || 750) / 1000);
+        const omega = SPRING_OMEGA / durationSec;
+
+        const nextX = stepSpringAxis(state.currentX, state.vx, state.targetX, omega, dt);
+        const nextY = stepSpringAxis(state.currentY, state.vy, state.targetY, omega, dt);
+
+        state.currentX = nextX.pos;
+        state.vx = nextX.vel;
+        state.currentY = nextY.pos;
+        state.vy = nextY.vel;
+
+        applyScroll(el, state.currentX, state.currentY);
+
+        state.lastWrittenX = getScrollLeft(el);
+        state.lastWrittenY = getScrollTop(el);
+
+        isMoving =
+          Math.abs(state.currentX - state.targetX) > SPRING_POS_EPS ||
+          Math.abs(state.currentY - state.targetY) > SPRING_POS_EPS ||
+          Math.abs(state.vx) > SPRING_VEL_EPS ||
+          Math.abs(state.vy) > SPRING_VEL_EPS;
+      }
+
+      if (isMoving) {
         state.rafId = requestAnimationFrame(step);
       } else {
         applyScroll(el, state.targetX, state.targetY);
         state.currentX = state.targetX;
         state.currentY = state.targetY;
+        state.vx = 0;
+        state.vy = 0;
+        state.lastMs = null;
         state.lastWrittenX = getScrollLeft(el);
         state.lastWrittenY = getScrollTop(el);
         state.rafId = null;
       }
     };
 
+    state.lastMs = null;
     state.lastWrittenX = actualX;
     state.lastWrittenY = actualY;
     state.rafId = requestAnimationFrame(step);
