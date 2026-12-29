@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Expo Smooth Scroll",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Silky-smooth scrolling for every website using a critically damped spring physics model.",
   "permissions": [
     "storage",
